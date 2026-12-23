@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ""
     discord_webhook_url: str = ""
 
+    # Crowd attention check (optional)
+    assetfeed_api_key: str = ""
+    fomo_mention_multiple: float = 3.0
+    fomo_min_mentions: int = 50
+
     # Data
     database_url: str = "sqlite+aiosqlite:///./guardian.db"
     redis_url: str = "redis://localhost:6379/0"

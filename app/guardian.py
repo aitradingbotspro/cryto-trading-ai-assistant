@@ -13,7 +13,7 @@ from app.config import get_settings
 from modules.exchange_connector import BinanceConnector, BybitConnector, BaseExchangeConnector
 from modules.risk_engine import check_position_risk, check_leverage, check_daily_drawdown
 from modules.strategy_validator import validate_trade_against_rules, StrategyRules
-from modules.emotion_detector import detect_emotional_patterns
+from modules.emotion_detector import check_crowd_attention, detect_emotional_patterns
 from modules.ai_analysis import scan_market_risk
 from modules.alerts import send_telegram_alert, send_discord_alert
 
@@ -56,6 +56,17 @@ async def run_guardian_checks(
     # Emotion detector
     if recent_trades is not None:
         all_alerts.extend(detect_emotional_patterns(trade, recent_trades))
+
+    # Crowd attention (only when an AssetFeed key is configured)
+    s = get_settings()
+    all_alerts.extend(
+        await check_crowd_attention(
+            trade,
+            s.assetfeed_api_key,
+            multiple=s.fomo_mention_multiple,
+            min_mentions=s.fomo_min_mentions,
+        )
+    )
 
     return all_alerts
 

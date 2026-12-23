@@ -33,7 +33,7 @@ Strategy Guardian AI **does not execute trades**. It acts as a watchful layer ar
 |------------|-------------|
 | **Trade Risk Monitor** | Alerts when a trade exceeds your limits (max risk per trade, daily loss, leverage, position size). |
 | **Strategy Rule Validator** | Verifies entries and exits against your defined rules (e.g. RSI, support, trend). |
-| **Emotional Trading Detector** | Flags revenge trading, overtrading, size increases after losses, and off-hours activity. |
+| **Emotional Trading Detector** | Flags revenge trading, overtrading, size increases after losses, off-hours activity, and longs on coins with a mention spike (optional). |
 | **Market Risk Scanner** | Warns before entry (volatility spikes, liquidation clusters, funding rates). |
 | **AI Trade Feedback** | Post-trade scores and suggestions (entry quality, risk management, strategy compliance). |
 
@@ -88,6 +88,15 @@ Copy `.env.example` to `.env` and configure:
 - **Exchange:** `BINANCE_API_KEY`, `BINANCE_API_SECRET` (or Bybit equivalents)
 - **Alerts:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL` (optional)
 - **Database:** `DATABASE_URL`, `REDIS_URL` (optional for local development)
+- **Crowd attention:** `ASSETFEED_API_KEY` (optional, see below)
+
+### Crowd attention check
+
+With an [AssetFeed API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=cryto-trading-ai-assistant) key set, the Emotional Trading Detector also warns when you open a **long** on a coin whose daily mentions just jumped, a common setting for a FOMO buy.
+
+It reads the last 7 days of mention counts, takes the higher of the two newest days and compares it with the average of the earlier ones. You get a warning when that day is at least `FOMO_MENTION_MULTIPLE` times the average (default 3) and has at least `FOMO_MIN_MENTIONS` mentions (default 50).
+
+The data can be a couple of days behind, so this is not a live feed; the alert names the date it refers to. Mentions show that people are talking, not where the price will go. Without a key, or if AssetFeed cannot be reached, the other checks run as before.
 
 ---
 
