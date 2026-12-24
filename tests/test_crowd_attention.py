@@ -41,7 +41,7 @@ class FakeApi:
         if self.status != 200:
             return httpx.Response(self.status, json={"success": False, "error": {"code": "nope"}})
         if request.url.path.endswith("/get_crypto_details"):
-            data = {"id": 1, "symbol": "BTC", "name": "Bitcoin", "slug": "bitcoin", "rank": 1, "type": "coin"}
+            data = {"id": 1, "symbol": "BTC", "name": "Bitcoin", "type": "coin"}
             return httpx.Response(200, json={"success": True, "data": data})
         body = self.chart_body
         if body is None:
@@ -69,7 +69,7 @@ class CrowdAttentionTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"420 mentions on {latest} (UTC)", alerts[0].message)
         self.assertIn("4.2x", alerts[0].message)
 
-    async def test_requests_seven_days_for_the_coin_slug(self):
+    async def test_requests_seven_days_for_the_coin_symbol(self):
         api = FakeApi()
         await self.check(api)
 
@@ -79,7 +79,7 @@ class CrowdAttentionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chart.url.path, "/api/v2/get_chart_data")
         self.assertEqual(
             dict(chart.url.params),
-            {"class": "crypto", "identifier": "bitcoin", "kind": "mentions", "days": "7"},
+            {"class": "crypto", "identifier": "BTC", "kind": "mentions", "days": "7"},
         )
         for request in api.requests:
             self.assertEqual(request.headers["Authorization"], "Bearer test-key")

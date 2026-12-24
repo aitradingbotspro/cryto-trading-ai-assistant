@@ -45,7 +45,7 @@ async def _daily_mentions(client: httpx.AsyncClient, base: str) -> Tuple[str, Li
     chart = await _get(
         client,
         "get_chart_data",
-        {"class": "crypto", "identifier": coin["slug"], "kind": "mentions", "days": DAYS},
+        {"class": "crypto", "identifier": coin["symbol"], "kind": "mentions", "days": DAYS},
     )
     points = sorted((p["date"], p["value"]) for p in chart["series"] if p["value"] is not None)
     return coin["name"], points
