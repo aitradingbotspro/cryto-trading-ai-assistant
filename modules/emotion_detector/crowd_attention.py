@@ -19,6 +19,7 @@ API_URL = "https://api.assetfeed.com/api/v2"
 DAYS = 7
 RECENT_DAYS = 2  # a jump on either of the two newest days counts
 MIN_EARLIER_DAYS = 3
+MAX_COUNT = 1e12  # anything above, below zero or not a number is not a count
 
 
 def base_symbol(symbol: str) -> str:
@@ -47,7 +48,12 @@ async def _daily_mentions(client: httpx.AsyncClient, base: str) -> Tuple[str, Li
         "get_chart_data",
         {"class": "crypto", "identifier": coin["symbol"], "kind": "mentions", "days": DAYS},
     )
-    points = sorted((p["date"], p["value"]) for p in chart["series"] if p["value"] is not None)
+    points = sorted(
+        (p["date"], p["value"])
+        for p in chart["series"]
+        # NaN and infinity fail this comparison too.
+        if p["value"] is not None and 0 <= p["value"] <= MAX_COUNT
+    )
     return coin["name"], points
 
 

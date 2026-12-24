@@ -3,6 +3,9 @@ Tests for the crowd attention (FOMO) check. AssetFeed responses are mocked.
 
 Run with: python -m unittest discover -s tests
 """
+import json
+import socketserver
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -145,6 +148,63 @@ class CrowdAttentionTest(unittest.IsolatedAsyncioTestCase):
         }
         for symbol, expected in cases.items():
             self.assertEqual(base_symbol(symbol), expected, symbol)
+
+
+class UnusableNumbersTest(unittest.IsolatedAsyncioTestCase):
+    """Numbers that JSON parsing lets through but that are not real counts."""
+
+    BAD = ("1e999", "Infinity", "-Infinity", "NaN", "1" + "0" * 400, "-5")
+
+    async def check(self, text, position):
+        values = list(JUMP)
+        values[position] = "BAD"
+        body = {"success": True, "data": {"kind": "mentions", "series": series(values)}}
+        raw = json.dumps(body).replace('"BAD"', text).encode()
+
+        def handle(request):
+            if request.url.path.endswith("/get_crypto_details"):
+                return httpx.Response(200, json={"success": True, "data": {"symbol": "BTC", "name": "Bitcoin"}})
+            return httpx.Response(200, content=raw, headers={"Content-Type": "application/json"})
+
+        return await check_crowd_attention(trade(), "test-key", transport=httpx.MockTransport(handle))
+
+    async def test_unusable_latest_day_is_treated_as_missing(self):
+        for text in self.BAD:
+            with self.subTest(value=text[:12]):
+                self.assertEqual(await self.check(text, 6), [])
+
+    async def test_unusable_earlier_day_is_left_out_of_the_average(self):
+        for text in self.BAD:
+            with self.subTest(value=text[:12]):
+                alerts = await self.check(text, 0)
+
+                self.assertEqual(len(alerts), 1)
+                self.assertIn("420 mentions", alerts[0].message)
+                self.assertIn("over the 4 earlier days", alerts[0].message)
+
+
+class CutConnectionTest(unittest.IsolatedAsyncioTestCase):
+    """A real local server that closes the connection halfway through the body."""
+
+    async def test_cut_body_is_logged_and_skipped(self):
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                self.request.recv(4096)
+                self.request.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{"success": true,')
+
+        server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        with mock.patch("modules.emotion_detector.crowd_attention.API_URL", base), self.assertLogs(
+            "modules.emotion_detector.crowd_attention", "WARNING"
+        ) as logs:
+            alerts = await check_crowd_attention(trade(), "test-key", transport=httpx.AsyncHTTPTransport())
+
+        self.assertEqual(alerts, [])
+        self.assertIn("RemoteProtocolError", logs.output[0])
 
 
 class GuardianPipelineTest(unittest.IsolatedAsyncioTestCase):
