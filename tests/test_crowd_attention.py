@@ -123,8 +123,6 @@ class CrowdAttentionTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_api_problems_are_logged_and_skipped(self):
         broken = [
-            FakeApi(status=401),
-            FakeApi(status=429),
             FakeApi(status=500),
             FakeApi(error=httpx.ConnectTimeout("timed out")),
             FakeApi(chart_body={"success": False, "data": None}),
@@ -135,6 +133,44 @@ class CrowdAttentionTest(unittest.IsolatedAsyncioTestCase):
             with self.assertLogs("modules.emotion_detector.crowd_attention", "WARNING") as logs:
                 self.assertEqual(await self.check(api), [])
             self.assertNotIn("test-key", "".join(logs.output))
+
+    async def test_refusals_are_explained(self):
+        cases = [
+            (401, "invalid_api_key", "check ASSETFEED_API_KEY"),
+            (403, "tier_restricted", "set FOMO_LOOKBACK_DAYS to 7"),
+            (403, "waitlist_access_required", "not allowed to read this data"),
+            (429, "credits_exhausted", "no requests left for now"),
+            (429, "insufficient_credits", "no requests left for now"),
+            (429, "member_limit_reached", "no requests left for now"),
+            (429, "rate_limited", "too many requests with this key"),
+        ]
+        for status, code, expected in cases:
+            with self.subTest(code=code):
+                body = {"success": False, "error": {"code": code, "message": "server wording"}}
+                transport = httpx.MockTransport(lambda request: httpx.Response(status, json=body))
+                with self.assertLogs("modules.emotion_detector.crowd_attention", "WARNING") as logs:
+                    alerts = await check_crowd_attention(trade(), "test-key", transport=transport, days=30)
+
+                self.assertEqual(len(alerts), 1)
+                self.assertEqual(alerts[0].level.value, "info")
+                self.assertEqual(alerts[0].title, "Crowd attention check did not run")
+                self.assertIn(expected, alerts[0].message)
+                self.assertNotIn("server wording", alerts[0].message)
+                self.assertNotIn("test-key", alerts[0].message + "".join(logs.output))
+
+    async def test_a_longer_window_is_requested_and_compared(self):
+        api = FakeApi([100] * 29 + [420])
+        alerts = await self.check(api, days=30)
+
+        self.assertEqual(api.requests[1].url.params["days"], "30")
+        self.assertIn("over the 28 earlier days", alerts[0].message)
+
+    async def test_a_window_the_check_cannot_use_is_reported_without_requests(self):
+        api = FakeApi()
+        for days in (3, 60):
+            alerts = await self.check(api, days=days)
+            self.assertIn("FOMO_LOOKBACK_DAYS must be", alerts[0].message)
+        self.assertEqual(api.requests, [])
 
     def test_base_symbol(self):
         cases = {

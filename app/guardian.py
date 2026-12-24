@@ -65,6 +65,7 @@ async def run_guardian_checks(
             s.assetfeed_api_key,
             multiple=s.fomo_mention_multiple,
             min_mentions=s.fomo_min_mentions,
+            days=s.fomo_lookback_days,
         )
     )
 

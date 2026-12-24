@@ -94,9 +94,9 @@ Copy `.env.example` to `.env` and configure:
 
 With an [AssetFeed API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=cryto-trading-ai-assistant) key set, the Emotional Trading Detector also warns when you open a **long** on a coin whose daily mentions just jumped, a common setting for a FOMO buy.
 
-It reads the last 7 days of mention counts, takes the higher of the two newest days and compares it with the average of the earlier ones. You get a warning when that day is at least `FOMO_MENTION_MULTIPLE` times the average (default 3) and has at least `FOMO_MIN_MENTIONS` mentions (default 50).
+It reads the last 7 days of mention counts (set `FOMO_LOOKBACK_DAYS` to 14, 30, 90, 180 or 365 if your key includes a longer history), takes the higher of the two newest days and compares it with the average of the earlier ones. You get a warning when that day is at least `FOMO_MENTION_MULTIPLE` times the average (default 3) and has at least `FOMO_MIN_MENTIONS` mentions (default 50).
 
-The data can be a couple of days behind, so this is not a live feed; the alert names the date it refers to. Mentions show that people are talking, not where the price will go. Without a key, or if AssetFeed cannot be reached, the other checks run as before.
+The data can be a couple of days behind, so this is not a live feed; the alert names the date it refers to. Mentions show that people are talking, not where the price will go. Without a key, or if AssetFeed cannot be reached, the other checks run as before. If the key is not accepted, has no requests left or does not include the window you set, you get an info alert that says so.
 
 ---
 
